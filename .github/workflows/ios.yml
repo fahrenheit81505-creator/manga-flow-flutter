@@ -1,0 +1,57 @@
+name: Flutter iOS Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'ios/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'ios/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Show Flutter and Xcode versions
+        run: |
+          flutter --version
+          xcodebuild -version
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze
+      - name: Run unit & widget tests
+        run: flutter test
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        working-directory: build/ios
+        run: |
+          rm -rf ipa_payload MangaFlow-unsigned.ipa
+          mkdir -p ipa_payload/Payload
+          cp -R iphoneos/Runner.app ipa_payload/Payload/Runner.app
+          (cd ipa_payload && zip -qr ../MangaFlow-unsigned.ipa Payload)
+          ls -lh MangaFlow-unsigned.ipa
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: manga-flow-ios-unsigned-ipa
+          path: build/ios/MangaFlow-unsigned.ipa

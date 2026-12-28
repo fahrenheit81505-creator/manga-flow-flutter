@@ -108,10 +108,16 @@ class _ComicDetailScreenState extends State<ComicDetailScreen> {
       );
       if (!mounted) return;
       final sizeText = IdUtil.formatBytes(await file.length());
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box != null && box.hasSize
+          ? (box.localToGlobal(Offset.zero) & box.size)
+          : const Rect.fromLTWH(0, 0, 100, 100);
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
           text: '${comic.title} - ${chapter.title} ($sizeText)',
+          sharePositionOrigin: origin,
         ),
       );
     } catch (e) {

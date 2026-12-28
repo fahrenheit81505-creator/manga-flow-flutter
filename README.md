@@ -65,6 +65,17 @@ flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release
+# iOS（需 macOS + Xcode；無憑證時可加 --no-codesign）
+flutter build ios --release --no-codesign
 ```
+
+## iOS 版本建置與安裝
+
+本專案提供 GitHub Actions macOS 雲端建置工作流程 ([`ios.yml`](.github/workflows/ios.yml))，每次推送程式碼至 `main` 或手動觸發 Workflow 時，會自動產出 **`manga-flow-ios-unsigned-ipa`** Artifact（內含 `MangaFlow-unsigned.ipa`）。
+
+- **未簽署 IPA 側載安裝（免費 Apple ID 適用）**：下載 `MangaFlow-unsigned.ipa` 後，可使用 **Sideloadly**、**AltStore** 或 **SideStore** 簽署安裝至 iPhone / iPad（免費帳號每 7 天需續簽一次）。
+- **Xcode 直接安裝**：於 macOS 開啟 `ios/Runner.xcworkspace`，在 `Signing & Capabilities` 選擇您的 Team 與 Bundle ID（預設 `com.mangaflow.mangaFlow`），接上實機即可安裝。
+- **檔案 App 互通**：已開啟 `UIFileSharingEnabled` 與 `LSSupportsOpeningDocumentsInPlace`，匯出的 `.cbz` 檔與離線章節可直接從 iOS「檔案」App 的「漫流 MangaFlow」資料夾存取。
+- **送審提醒**：為支援部分仍使用 HTTP 的使用者自訂漫畫網址，`Info.plist` 目前啟用 `NSAllowsArbitraryLoads = true`；若未來上架 App Store，審核時可能需要說明理由或改為僅允許 HTTPS。
 
 > **說明**：本 App 僅解析使用者主動輸入且可公開存取的網頁內容，不提供繞過驗證碼、登入牆或付費機制之功能。
