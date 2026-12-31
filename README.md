@@ -78,4 +78,12 @@ flutter build ios --release --no-codesign
 - **檔案 App 互通**：已開啟 `UIFileSharingEnabled` 與 `LSSupportsOpeningDocumentsInPlace`，匯出的 `.cbz` 檔與離線章節可直接從 iOS「檔案」App 的「漫流 MangaFlow」資料夾存取。
 - **送審提醒**：為支援部分仍使用 HTTP 的使用者自訂漫畫網址，`Info.plist` 目前啟用 `NSAllowsArbitraryLoads = true`；若未來上架 App Store，審核時可能需要說明理由或改為僅允許 HTTPS。
 
+## 網頁版閱讀器（GitHub Pages）
+
+線上網址：**[https://fahrenheit81505-creator.github.io/manga-flow-flutter/](https://fahrenheit81505-creator.github.io/manga-flow-flutter/)**
+
+- 零相依性純前端 SPA（[`web-reader/`](web-reader/)），由 [`pages.yml`](.github/workflows/pages.yml) 自動部署至 GitHub Pages。
+- 支援網址抓圖（含自訂 CORS 代理範本）、貼上 HTML 原始碼解析、本地拖曳 `.cbz` / `.zip` / 圖片閱讀（透過瀏覽器原生 `DecompressionStream` 解壓）、雙模式閱讀器（條漫直向／日漫右→左／左→右）、書架收藏、閱讀紀錄、淺色／深色主題，以及一鍵打包匯出 CBZ。
+- 若需在網頁版突破跨網域 CORS / 防盜鏈 Referer 限制，可直接部署內附的單檔 Cloudflare Worker 腳本 [`web-reader/proxy-worker.js`](web-reader/proxy-worker.js)。
+
 > **說明**：本 App 僅解析使用者主動輸入且可公開存取的網頁內容，不提供繞過驗證碼、登入牆或付費機制之功能。

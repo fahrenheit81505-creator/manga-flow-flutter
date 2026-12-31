@@ -1,0 +1,16 @@
+{
+  "name": "漫流 MangaFlow 網頁版",
+  "short_name": "漫流",
+  "description": "貼上網址自動抓取漫畫圖片與章節列表，支援條漫直向與日漫右左翻頁。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#D9443A",
+  "icons": [
+    {
+      "src": "./assets/cover.jpg",
+      "sizes": "864x1152",
+      "type": "image/jpeg"
+    }
+  ]
+}

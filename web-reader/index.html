@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>漫流 MangaFlow — 網頁版漫畫瀏覽與自動抓圖閱讀器</title>
+  <meta name="description" content="漫流 MangaFlow 網頁版：貼上網址或 HTML 原始碼自動抓取漫畫圖片與章節列表，支援本地 CBZ/ZIP 漫畫讀取、條漫直向與日漫右左翻頁雙模式、書架收藏、閱讀紀錄與 CBZ 打包匯出。" />
+  <meta name="theme-color" content="#D9443A" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/jpeg" href="./assets/cover.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-frame">
+    <header class="top-nav" id="top-nav">
+      <div class="nav-inner">
+        <button type="button" class="brand" id="brand-home-btn" aria-label="回到漫流書架">
+          <span class="brand-seal" aria-hidden="true">漫</span>
+          <span class="brand-text">
+            <strong>漫流</strong>
+            <small>MangaFlow</small>
+          </span>
+        </button>
+
+        <nav class="desktop-tabs" aria-label="主導覽列">
+          <button type="button" class="nav-tab is-active" data-tab="bookshelf" id="tab-bookshelf">書架</button>
+          <button type="button" class="nav-tab" data-tab="import" id="tab-import">匯入網址</button>
+          <button type="button" class="nav-tab" data-tab="history" id="tab-history">閱讀紀錄</button>
+          <button type="button" class="nav-tab" data-tab="settings" id="tab-settings">設定</button>
+        </nav>
+
+        <div class="nav-actions">
+          <button type="button" class="btn btn-subtle btn-sm" id="open-downloads-btn">App 下載</button>
+          <button type="button" class="icon-btn" id="theme-toggle-btn" title="切換淺色 / 深色模式" aria-label="切換淺色或深色模式">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" id="theme-icon">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content" id="main-content">
+      <!-- 書架 -->
+      <section class="view is-active" id="view-bookshelf" aria-label="我的書架">
+        <div class="shelf-hero" id="shelf-hero">
+          <div class="shelf-hero-copy">
+            <h1>漫流書架</h1>
+            <p class="subtitle">貼上漫畫網址、HTML 原始碼或拖曳 CBZ 檔案，立即以條漫或日漫翻頁沉浸閱讀。</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" id="hero-import-btn">貼上網址抓圖</button>
+              <label class="btn btn-outline" for="quick-file-input">
+                開啟 CBZ / 圖片
+                <input type="file" id="quick-file-input" accept=".cbz,.zip,image/*" multiple hidden />
+              </label>
+            </div>
+          </div>
+          <div class="continue-card" id="continue-card" hidden></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-field">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="shelf-search" placeholder="搜尋書名、作者或來源網域…" />
+          </div>
+          <div class="toolbar-right">
+            <div class="chip-row" role="group" aria-label="篩選作品">
+              <button type="button" class="chip is-active" data-filter="all" id="filter-all">全部</button>
+              <button type="button" class="chip" data-filter="local" id="filter-local">示範 / 本地</button>
+            </div>
+            <button type="button" class="icon-btn" id="view-mode-btn" title="切換網格 / 列表" aria-label="切換網格或列表檢視">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <circle cx="4" cy="6" r="1"></circle>
+                <circle cx="4" cy="12" r="1"></circle>
+                <circle cx="4" cy="18" r="1"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="comic-grid" id="comic-grid"></div>
+        <div class="empty-state" id="shelf-empty" hidden>
+          <h2>書架目前是空的</h2>
+          <p>匯入一個網址、貼上網頁原始碼，或直接拖曳 CBZ / 圖片進來開始閱讀。</p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" id="empty-import-btn">前往匯入網址</button>
+            <button type="button" class="btn btn-outline" id="empty-restore-demo-btn">載入示範漫畫《星港信差》</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 匯入 -->
+      <section class="view" id="view-import" aria-label="匯入網址與檔案">
+        <div class="section-heading">
+          <h1>匯入網址與抓圖</h1>
+          <p class="subtitle">支援自動偵測懶載入圖片、srcset 高解析度選圖、Script 內嵌網址、章節列表與上下話連結。</p>
+        </div>
+
+        <div class="import-layout">
+          <div class="panel import-panel">
+            <div class="segmented-bar" role="tablist" aria-label="匯入方式">
+              <button type="button" class="seg-btn is-active" data-import-tab="url" id="import-tab-url">網址抓取</button>
+              <button type="button" class="seg-btn" data-import-tab="html" id="import-tab-html">貼上 HTML</button>
+              <button type="button" class="seg-btn" data-import-tab="file" id="import-tab-file">本地 CBZ / 圖片</button>
+            </div>
+
+            <div class="import-pane is-active" id="pane-url">
+              <label class="field-label" for="import-url-input">作品目錄頁、單話閱讀頁或圖片直連網址</label>
+              <div class="input-with-btn">
+                <input type="url" id="import-url-input" placeholder="https://example.com/manga/chapter-1" autocomplete="off" />
+                <button type="button" class="btn btn-subtle" id="paste-url-btn">貼上</button>
+              </div>
+              <div class="mode-row" role="group" aria-label="解析模式">
+                <button type="button" class="chip is-active" data-parse-mode="auto">自動辨識</button>
+                <button type="button" class="chip" data-parse-mode="imagesOnly">強制抓圖</button>
+                <button type="button" class="chip" data-parse-mode="chaptersOnly">強制目錄</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-block" id="run-url-parse-btn">自動抓取內容</button>
+              <p class="hint-text">
+                提醒：由於瀏覽器 CORS 安全限制，跨網域網頁抓取若遭到封鎖，可至「設定」填入自訂 Cloudflare Worker 代理網址（本專案已附 <a href="./proxy-worker.js" target="_blank" rel="noopener">proxy-worker.js</a>），或改用「貼上 HTML」直接解析。
+              </p>
+            </div>
+
+            <div class="import-pane" id="pane-html">
+              <label class="field-label" for="html-base-url">來源頁網址（用於補全相對圖片路徑）</label>
+              <input type="url" id="html-base-url" placeholder="https://example.com/manga/chapter-1" />
+              <label class="field-label" for="html-source-input">貼上網頁 HTML 原始碼（Ctrl+U / 檢視原始碼）</label>
+              <textarea id="html-source-input" rows="7" placeholder="<html>...<img data-src='...' />...</html>"></textarea>
+              <button type="button" class="btn btn-primary btn-block" id="run-html-parse-btn">解析 HTML 內容</button>
+            </div>
+
+            <div class="import-pane" id="pane-file">
+              <label class="dropzone" id="file-dropzone" for="file-import-input">
+                <input type="file" id="file-import-input" accept=".cbz,.zip,image/*" multiple hidden />
+                <span class="dropzone-title">拖曳 CBZ / ZIP 或多張圖片到這裡</span>
+                <span class="dropzone-sub">純前端解壓與排序，檔案不會上傳至任何伺服器</span>
+              </label>
+            </div>
+
+            <div class="alert alert-error" id="import-error" hidden></div>
+            <div class="import-loading" id="import-loading" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>正在解析頁面與擷取圖片…</span>
+            </div>
+          </div>
+
+          <aside class="panel import-side">
+            <h2>常見問題與最近網址</h2>
+            <div class="cors-guide">
+              <p><strong>為什麼有些網站網頁版抓不到？</strong></p>
+              <p>網頁版受瀏覽器同源政策（CORS）與禁止修改 <code>Referer</code> 的限制。若目標網站未開放跨域，建議：</p>
+              <ol>
+                <li>在「設定」啟用自架代理（Cloudflare Worker 免費方案即可）。</li>
+                <li>直接改用 Android APK / iOS IPA 原生版（無 CORS 限制）。</li>
+                <li>將網頁原始碼貼到「貼上 HTML」分頁解析。</li>
+              </ol>
+            </div>
+            <div id="recent-urls-wrap" hidden>
+              <h3>最近解析網址</h3>
+              <ul class="recent-url-list" id="recent-url-list"></ul>
+            </div>
+          </aside>
+        </div>
+
+        <div class="parse-preview panel" id="parse-preview" hidden></div>
+      </section>
+
+      <!-- 作品詳情 -->
+      <section class="view" id="view-detail" aria-label="作品詳情">
+        <button type="button" class="back-link" id="detail-back-btn">← 返回書架</button>
+        <div id="detail-content"></div>
+      </section>
+
+      <!-- 閱讀紀錄 -->
+      <section class="view" id="view-history" aria-label="閱讀紀錄">
+        <div class="section-heading row-between">
+          <div>
+            <h1>閱讀紀錄</h1>
+            <p class="subtitle">自動記住上次閱讀的章節與頁碼，點擊即可續讀。</p>
+          </div>
+          <button type="button" class="btn btn-subtle btn-sm" id="clear-history-btn">清除全部紀錄</button>
+        </div>
+        <div class="history-list" id="history-list"></div>
+        <div class="empty-state" id="history-empty" hidden>
+          <h2>尚無閱讀紀錄</h2>
+          <p>開始閱讀任意作品後，進度會自動儲存在瀏覽器中。</p>
+        </div>
+      </section>
+
+      <!-- 設定 -->
+      <section class="view" id="view-settings" aria-label="閱讀與抓取設定">
+        <div class="section-heading">
+          <h1>閱讀與抓取設定</h1>
+          <p class="subtitle">自訂閱讀模式、預載頁數、CORS 代理範本與圖片過濾規則。</p>
+        </div>
+
+        <div class="settings-grid">
+          <div class="panel settings-card">
+            <h2>閱讀體驗</h2>
+            <div class="setting-item">
+              <label>預設閱讀模式</label>
+              <div class="chip-row" id="setting-reading-mode">
+                <button type="button" class="chip" data-value="webtoon">條漫直向</button>
+                <button type="button" class="chip" data-value="mangaRtl">日漫右→左</button>
+                <button type="button" class="chip" data-value="mangaLtr">翻頁左→右</button>
+              </div>
+            </div>
+            <div class="setting-item">
+              <label>閱讀器背景</label>
+              <div class="chip-row" id="setting-reader-bg">
+                <button type="button" class="chip" data-value="black">純黑</button>
+                <button type="button" class="chip" data-value="charcoal">深灰</button>
+                <button type="button" class="chip" data-value="paper">暖紙</button>
+              </div>
+            </div>
+            <div class="setting-item">
+              <div class="row-between">
+                <label for="setting-prefetch">向後預載頁數</label>
+                <strong id="setting-prefetch-val">4 頁</strong>
+              </div>
+              <input type="range" id="setting-prefetch" min="1" max="8" value="4" />
+            </div>
+            <div class="setting-item">
+              <label>外觀主題</label>
+              <div class="chip-row" id="setting-theme">
+                <button type="button" class="chip" data-value="light">淺色紙感</button>
+                <button type="button" class="chip" data-value="dark">深色墨韻</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel settings-card">
+            <h2>CORS 代理與 Referer 轉發</h2>
+            <label class="switch-row">
+              <span>優先透過代理伺服器抓取網頁與圖片</span>
+              <input type="checkbox" id="setting-enable-proxy" />
+            </label>
+            <label class="switch-row">
+              <span>直連失敗時自動改用備援代理</span>
+              <input type="checkbox" id="setting-fallback-proxy" />
+            </label>
+            <div class="setting-item">
+              <label for="setting-proxy-template">代理 URL 範本</label>
+              <input type="url" id="setting-proxy-template" placeholder="https://your-worker.workers.dev/?url={url}&referer={referer}" />
+              <p class="hint-text">支援 <code>{url}</code>、<code>{encodedUrl}</code>、<code>{referer}</code> 佔位符。可下載專案內建 <a href="./proxy-worker.js" target="_blank" rel="noopener">proxy-worker.js</a> 一鍵部署到 Cloudflare Workers。</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="test-proxy-btn">測試代理連線</button>
+              <span class="hint-text" id="proxy-test-status"></span>
+            </div>
+          </div>
+
+          <div class="panel settings-card">
+            <h2>圖片過濾規則</h2>
+            <div class="setting-item">
+              <div class="row-between">
+                <label for="setting-min-dim">HTML 最小寬高門檻</label>
+                <strong id="setting-min-dim-val">180 px</strong>
+              </div>
+              <input type="range" id="setting-min-dim" min="0" max="600" step="20" value="180" />
+            </div>
+            <label class="switch-row">
+              <span>自動排除 GIF 與 SVG 雜圖</span>
+              <input type="checkbox" id="setting-exclude-gif" />
+            </label>
+            <div class="setting-item">
+              <label for="setting-blocked-keywords">過濾關鍵字（以逗號分隔）</label>
+              <textarea id="setting-blocked-keywords" rows="3"></textarea>
+            </div>
+          </div>
+
+          <div class="panel settings-card">
+            <h2>資料與示範內容</h2>
+            <p class="hint-text">書架、閱讀進度與設定均保存在您的瀏覽器 <code>localStorage</code>，不會傳送到任何第三方。</p>
+            <div class="stack-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="restore-demo-btn">恢復內建示範《星港信差》</button>
+              <button type="button" class="btn btn-outline btn-sm danger-outline" id="reset-all-btn">重置所有本地資料</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="mobile-nav" aria-label="行動版底部導覽列">
+      <button type="button" class="mobile-tab is-active" data-tab="bookshelf">書架</button>
+      <button type="button" class="mobile-tab" data-tab="import">匯入</button>
+      <button type="button" class="mobile-tab" data-tab="history">紀錄</button>
+      <button type="button" class="mobile-tab" data-tab="settings">設定</button>
+    </nav>
+  </div>
+
+  <!-- 沉浸式雙模式閱讀器 -->
+  <div class="reader-overlay" id="reader-overlay" role="dialog" aria-modal="true" aria-label="漫畫閱讀器" data-bg="black" hidden>
+    <div class="reader-hud reader-top" id="reader-top-hud">
+      <button type="button" class="hud-btn" id="reader-close-btn" aria-label="離開閱讀器">← 返回</button>
+      <div class="reader-title-wrap">
+        <span class="reader-comic-title" id="reader-comic-title"></span>
+        <strong class="reader-chapter-title" id="reader-chapter-title"></strong>
+      </div>
+      <div class="hud-right">
+        <button type="button" class="hud-btn" id="reader-bg-btn" title="切換背景色">背景</button>
+        <button type="button" class="hud-btn" id="reader-zoom-out-btn" title="縮小">−</button>
+        <span class="zoom-label" id="reader-zoom-label">100%</span>
+        <button type="button" class="hud-btn" id="reader-zoom-in-btn" title="放大">+</button>
+        <button type="button" class="hud-btn" id="reader-fullscreen-btn" title="全螢幕">全螢幕</button>
+      </div>
+    </div>
+
+    <div class="reader-stage" id="reader-stage"></div>
+
+    <div class="reader-hud reader-bottom" id="reader-bottom-hud">
+      <div class="slider-row">
+        <span id="reader-page-current">P.1</span>
+        <input type="range" id="reader-page-slider" min="0" max="0" value="0" />
+        <span id="reader-page-total">1</span>
+      </div>
+      <div class="reader-controls">
+        <button type="button" class="hud-btn" id="reader-prev-ch-btn">上一話</button>
+        <div class="hud-modes">
+          <button type="button" class="hud-mode-btn" data-reader-mode="webtoon">條漫直向</button>
+          <button type="button" class="hud-mode-btn" data-reader-mode="mangaRtl">日漫右→左</button>
+          <button type="button" class="hud-mode-btn" data-reader-mode="mangaLtr">翻頁左→右</button>
+        </div>
+        <button type="button" class="hud-btn" id="reader-next-ch-btn">下一話</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 原生 App 下載對話框 -->
+  <div class="modal-backdrop" id="downloads-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="downloads-title">
+      <div class="row-between">
+        <h2 id="downloads-title">下載原生 App 版</h2>
+        <button type="button" class="icon-btn" id="close-downloads-btn" aria-label="關閉">✕</button>
+      </div>
+      <p class="subtitle">原生版不受瀏覽器 CORS 限制，支援直接帶入 Referer 防盜鏈抓圖、全本離線下載與背景快取。</p>
+      <div class="download-list">
+        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/runs/52264388147" target="_blank" rel="noopener">
+          <div>
+            <strong>Android Release APK</strong>
+            <span>約 25.3 MB · GitHub Actions Artifact `manga-flow-android-apk`</span>
+          </div>
+          <span class="dl-arrow">前往下載 →</span>
+        </a>
+        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/runs/52264388243" target="_blank" rel="noopener">
+          <div>
+            <strong>iOS 未簽署 IPA</strong>
+            <span>約 7.7 MB · 支援 Sideloadly / AltStore / SideStore 側載</span>
+          </div>
+          <span class="dl-arrow">前往下載 →</span>
+        </a>
+        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter" target="_blank" rel="noopener">
+          <div>
+            <strong>GitHub 原始碼倉庫</strong>
+            <span>查看 Flutter 跨平台原始碼、Cloudflare Worker 與 CI 流程</span>
+          </div>
+          <span class="dl-arrow">開啟倉庫 →</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
