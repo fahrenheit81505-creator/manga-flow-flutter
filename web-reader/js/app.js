@@ -1,6 +1,8 @@
 import {
   buildProxyUrl,
+  detectSameOriginProxy,
   fetchPageViaSettings,
+  getFallbackProxyUrl,
   hasValidProxyTemplate,
   hashId,
   normalizeHttpUrl,
@@ -367,19 +369,26 @@ async function exportChapterAsCbz(comic, chapter) {
   const files = [];
   for (let i = 0; i < chapter.pages.length; i++) {
     const page = chapter.pages[i];
-    const url = resolveDisplayImageUrl(page.imageUrl, page.referer, state.settings);
-    try {
-      const resp = await fetch(url);
-      if (!resp.ok) continue;
-      const buf = new Uint8Array(await resp.arrayBuffer());
-      const extMatch = (page.imageUrl.split("?")[0].match(/\.(jpe?g|png|webp|avif|gif|bmp)$/i) || [])[1];
-      const ext = extMatch ? extMatch.toLowerCase() : "jpg";
-      files.push({
-        name: `${String(i + 1).padStart(4, "0")}.${ext}`,
-        bytes: buf,
-      });
-    } catch {
-      // Skip blocked image.
+    const primaryUrl = resolveDisplayImageUrl(page.imageUrl, page.referer, state.settings);
+    const fallbackUrl = getFallbackProxyUrl(page.imageUrl, page.referer, state.settings);
+    const candidates = [primaryUrl, fallbackUrl].filter(
+      (u, idx, arr) => Boolean(u) && arr.indexOf(u) === idx
+    );
+    for (const url of candidates) {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        const extMatch = (page.imageUrl.split("?")[0].match(/\.(jpe?g|png|webp|avif|gif|bmp)$/i) || [])[1];
+        const ext = extMatch ? extMatch.toLowerCase() : "jpg";
+        files.push({
+          name: `${String(i + 1).padStart(4, "0")}.${ext}`,
+          bytes: buf,
+        });
+        break;
+      } catch {
+        // Try fallback candidate if available.
+      }
     }
   }
   if (files.length === 0) {
@@ -562,7 +571,7 @@ function renderParsePreview(res) {
   box.hidden = false;
   box.innerHTML = `
     <div class="preview-header">
-      <img class="preview-cover" src="${escapeHtml(coverSrc)}" alt="封面預覽" />
+      <img class="preview-cover" src="${escapeHtml(coverSrc)}" data-orig-src="${escapeHtml(res.coverUrl || "./assets/cover.jpg")}" data-referer="${escapeHtml(res.url)}" alt="封面預覽" />
       <div style="flex:1;min-width:220px">
         <span class="meta-tag">${escapeHtml(typeLabel)}</span>
         <h2 style="margin:8px 0 4px">${escapeHtml(res.title)}</h2>
@@ -582,7 +591,7 @@ function renderParsePreview(res) {
                .slice(0, 8)
                .map((p) => {
                  const s = resolveDisplayImageUrl(p.imageUrl, p.referer, state.settings);
-                 return `<img src="${escapeHtml(s)}" alt="P.${p.index + 1}" loading="lazy" />`;
+                 return `<img src="${escapeHtml(s)}" data-orig-src="${escapeHtml(p.imageUrl)}" data-referer="${escapeHtml(p.referer || res.url)}" alt="P.${p.index + 1}" loading="lazy" />`;
                })
                .join("")}
            </div>`
@@ -825,7 +834,7 @@ function renderReaderStage() {
         ${pages
           .map((p, i) => {
             const src = resolveDisplayImageUrl(p.imageUrl, p.referer, state.settings);
-            return `<img class="webtoon-page-img" data-page-idx="${i}" src="${escapeHtml(src)}" alt="第 ${i + 1} 頁" loading="${i <= 2 ? "eager" : "lazy"}" />`;
+            return `<img class="webtoon-page-img" data-page-idx="${i}" src="${escapeHtml(src)}" data-orig-src="${escapeHtml(p.imageUrl)}" data-referer="${escapeHtml(p.referer || state.reader.chapter.url)}" alt="第 ${i + 1} 頁" loading="${i <= 2 ? "eager" : "lazy"}" />`;
           })
           .join("")}
         <div class="chapter-end-bar">
@@ -870,7 +879,7 @@ function renderReaderStage() {
     stage.onscroll = null;
     stage.innerHTML = `
       <div class="manga-page-view" id="manga-page-view">
-        <img class="manga-page-img" style="${scaleStyle}" src="${escapeHtml(src)}" alt="第 ${state.reader.pageIndex + 1} 頁" />
+        <img class="manga-page-img" style="${scaleStyle}" src="${escapeHtml(src)}" data-orig-src="${escapeHtml(p.imageUrl)}" data-referer="${escapeHtml(p.referer || state.reader.chapter.url)}" alt="第 ${state.reader.pageIndex + 1} 頁" />
       </div>
     `;
     stage.onclick = (e) => {
@@ -1170,23 +1179,29 @@ function bindEvents() {
   };
   $("#setting-proxy-template").oninput = (e) => {
     state.settings.proxyTemplate = e.target.value.trim();
+    if ($("#quick-proxy-input")) $("#quick-proxy-input").value = state.settings.proxyTemplate;
     saveSettings(state.settings);
+    refreshProxyStatusPill();
   };
   $("#test-proxy-btn").onclick = async () => {
-    const out = $("#proxy-test-status");
-    if (!hasValidProxyTemplate(state.settings.proxyTemplate)) {
-      out.textContent = "範本無效，請包含 http(s):// 與 {url}";
-      return;
-    }
-    out.textContent = "測試連線中…";
-    try {
-      const testUrl = buildProxyUrl(state.settings.proxyTemplate, "https://example.com/", "https://example.com/");
-      const res = await fetch(testUrl);
-      out.textContent = `代理回應 HTTP ${res.status}`;
-    } catch (err) {
-      out.textContent = `連線失敗：${err.message || err}`;
-    }
+    await testAndApplyProxy(state.settings.proxyTemplate, $("#proxy-test-status"), false);
   };
+  $("#quick-proxy-save-btn")?.addEventListener("click", async () => {
+    const inputVal = $("#quick-proxy-input")?.value.trim() || "";
+    await testAndApplyProxy(inputVal, $("#quick-proxy-feedback"), true);
+  });
+  $("#copy-worker-btn")?.addEventListener("click", async () => {
+    try {
+      const resp = await fetch("./proxy-worker.js");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const code = await resp.text();
+      await navigator.clipboard.writeText(code);
+      showToast("已複製 Cloudflare Worker 程式碼！貼到 Workers Deploy 即可");
+    } catch {
+      window.open("./proxy-worker.js", "_blank", "noopener");
+      showToast("已開啟 proxy-worker.js，請全選複製");
+    }
+  });
   $("#setting-min-dim").oninput = (e) => {
     state.settings.minImageDimension = Number(e.target.value);
     $("#setting-min-dim-val").textContent = `${state.settings.minImageDimension} px`;
@@ -1217,6 +1232,7 @@ function bindEvents() {
     saveComics(state.comics);
     applyTheme(state.settings.theme);
     renderSettings();
+    refreshProxyStatusPill();
     renderBookshelf();
     showToast("已重置所有本地資料");
   };
@@ -1263,6 +1279,24 @@ function bindEvents() {
     };
   });
 
+  // Global image fallback: retry failed remote images once via configured proxy
+  document.addEventListener(
+    "error",
+    (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLImageElement)) return;
+      if (target.dataset.retried === "1") return;
+      const orig = target.dataset.origSrc || target.getAttribute("src") || "";
+      const ref = target.dataset.referer || "";
+      const fallbackUrl = getFallbackProxyUrl(orig, ref, state.settings);
+      if (fallbackUrl && fallbackUrl !== target.src) {
+        target.dataset.retried = "1";
+        target.src = fallbackUrl;
+      }
+    },
+    true
+  );
+
   // Global keyboard shortcuts when reader is open
   document.addEventListener("keydown", (e) => {
     if (!state.reader.open) return;
@@ -1283,8 +1317,93 @@ function bindEvents() {
   });
 }
 
+function refreshProxyStatusPill(override) {
+  const pill = $("#proxy-status-pill");
+  const quickInput = $("#quick-proxy-input");
+  if (quickInput && document.activeElement !== quickInput) {
+    quickInput.value = state.settings.proxyTemplate || "";
+  }
+  if (!pill) return;
+  if (override) {
+    pill.textContent = override.label;
+    pill.className = `proxy-status-pill ${override.cls}`;
+    return;
+  }
+  const hasValid = hasValidProxyTemplate(state.settings.proxyTemplate);
+  if (hasValid && state.settings.enableProxy) {
+    pill.textContent = "代理已啟用";
+    pill.className = "proxy-status-pill is-ok";
+  } else if (hasValid) {
+    pill.textContent = "備援代理就緒";
+    pill.className = "proxy-status-pill is-ok";
+  } else {
+    pill.textContent = "未啟用代理";
+    pill.className = "proxy-status-pill is-warn";
+  }
+}
+
+async function testAndApplyProxy(rawTemplate, statusEl, autoEnable) {
+  const template = String(rawTemplate || "").trim();
+  if (!hasValidProxyTemplate(template)) {
+    if (statusEl) statusEl.textContent = "範本無效，請包含 https:// 與 {url}";
+    refreshProxyStatusPill({ label: "範本無效", cls: "is-err" });
+    return;
+  }
+  state.settings.proxyTemplate = template;
+  if (autoEnable) {
+    state.settings.enableProxy = true;
+    state.settings.fallbackToProxy = true;
+  }
+  saveSettings(state.settings);
+  renderSettings();
+  if (statusEl) statusEl.textContent = "測試代理連線中…";
+
+  try {
+    const pingUrl = template.includes("?")
+      ? template.split("?")[0] + "?ping=1"
+      : template.replace(/\/?$/, "/?ping=1");
+    const res = await fetch(pingUrl, { cache: "no-store" });
+    if (res.ok) {
+      const msg = `連線成功（HTTP ${res.status}），已可跨網域抓圖`;
+      if (statusEl) statusEl.textContent = msg;
+      refreshProxyStatusPill({ label: "代理已連線", cls: "is-ok" });
+      showToast("代理連線成功！");
+      return;
+    }
+    const testUrl = buildProxyUrl(template, "https://example.com/", "https://example.com/");
+    const fallbackRes = await fetch(testUrl);
+    if (statusEl) statusEl.textContent = `代理回應 HTTP ${fallbackRes.status}`;
+    refreshProxyStatusPill(
+      fallbackRes.ok
+        ? { label: "代理已連線", cls: "is-ok" }
+        : { label: `HTTP ${fallbackRes.status}`, cls: "is-err" }
+    );
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `連線失敗：${err.message || err}`;
+    refreshProxyStatusPill({ label: "連線失敗", cls: "is-err" });
+  }
+}
+
+async function initAutoProxy() {
+  const detected = await detectSameOriginProxy();
+  if (detected) {
+    state.settings.proxyTemplate = detected.template;
+    state.settings.enableProxy = true;
+    state.settings.fallbackToProxy = true;
+    saveSettings(state.settings);
+    renderSettings();
+    refreshProxyStatusPill({ label: `已自動連線（${detected.runtime}）`, cls: "is-ok" });
+    const fb = $("#quick-proxy-feedback");
+    if (fb) fb.textContent = "已偵測同網域 /api/proxy，跨網域抓圖與防盜鏈轉發已自動啟用。";
+    return;
+  }
+  refreshProxyStatusPill();
+}
+
 applyTheme(state.settings.theme);
 bindEvents();
 renderBookshelf();
 renderRecentUrls();
 renderSettings();
+refreshProxyStatusPill();
+initAutoProxy();

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "outputDirectory": "web-reader",
+  "functions": {
+    "api/proxy.js": {
+      "maxDuration": 20
+    }
+  },
+  "rewrites": [
+    { "source": "/api/proxy", "destination": "/api/proxy" }
+  ]
+}

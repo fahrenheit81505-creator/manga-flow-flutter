@@ -599,3 +599,51 @@ export function resolveDisplayImageUrl(imageUrl, referer, settings) {
   }
   return imageUrl;
 }
+
+export function getFallbackProxyUrl(imageUrl, referer, settings) {
+  if (!imageUrl || !settings.fallbackToProxy || !hasValidProxyTemplate(settings.proxyTemplate)) {
+    return "";
+  }
+  if (
+    imageUrl.startsWith("data:") ||
+    imageUrl.startsWith("blob:") ||
+    imageUrl.startsWith("./") ||
+    imageUrl.startsWith("assets/")
+  ) {
+    return "";
+  }
+  return buildProxyUrl(settings.proxyTemplate, imageUrl, referer || imageUrl);
+}
+
+export async function detectSameOriginProxy() {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return null;
+  const host = window.location.hostname || "";
+  if (
+    !host ||
+    host.endsWith(".github.io") ||
+    window.location.protocol === "file:"
+  ) {
+    return null;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2000);
+  try {
+    const res = await fetch(`${window.location.origin}/api/proxy?ping=1`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.ok === true && data.proxy === "mangaflow") {
+      return {
+        template: `${window.location.origin}/api/proxy?url={url}&referer={referer}`,
+        runtime: data.runtime || "same-origin",
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

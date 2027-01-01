@@ -154,16 +154,37 @@
           </div>
 
           <aside class="panel import-side">
-            <h2>常見問題與最近網址</h2>
-            <div class="cors-guide">
-              <p><strong>為什麼有些網站網頁版抓不到？</strong></p>
-              <p>網頁版受瀏覽器同源政策（CORS）與禁止修改 <code>Referer</code> 的限制。若目標網站未開放跨域，建議：</p>
-              <ol>
-                <li>在「設定」啟用自架代理（Cloudflare Worker 免費方案即可）。</li>
-                <li>直接改用 Android APK / iOS IPA 原生版（無 CORS 限制）。</li>
-                <li>將網頁原始碼貼到「貼上 HTML」分頁解析。</li>
-              </ol>
+            <div class="row-between" style="margin-bottom:10px">
+              <h2 style="margin:0">代理連線與快速設定</h2>
+              <span class="proxy-status-pill is-warn" id="proxy-status-pill">未啟用代理</span>
             </div>
+            <p class="cors-summary">
+              跨網域網站若被瀏覽器 CORS 或 <code>Referer</code> 防盜鏈擋下，只要接上任一免費代理即可直接抓圖與連續閱讀：
+            </p>
+            <div class="quick-proxy-box">
+              <div class="input-with-btn">
+                <input type="url" id="quick-proxy-input" placeholder="https://你的代理/?url={url}&referer={referer}" autocomplete="off" />
+                <button type="button" class="btn btn-primary btn-sm" id="quick-proxy-save-btn">啟用並測試</button>
+              </div>
+              <p class="hint-text" id="quick-proxy-feedback"></p>
+            </div>
+            <div class="proxy-actions-grid">
+              <a class="proxy-action-btn" href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Ffahrenheit81505-creator%2Fmanga-flow-flutter" target="_blank" rel="noopener">
+                <strong>Vercel 一鍵部署（推薦）</strong>
+                <span>自動包含同網域 /api/proxy，開啟即免設定</span>
+              </a>
+              <button type="button" class="proxy-action-btn" id="copy-worker-btn">
+                <strong>複製 Cloudflare Worker 程式碼</strong>
+                <span>免費 10 萬次／日，貼上部署即可使用</span>
+              </button>
+              <a class="proxy-action-btn" href="./local-proxy.mjs" download="local-proxy.mjs">
+                <strong>下載本機代理腳本（local-proxy.mjs）</strong>
+                <span>執行 node local-proxy.mjs，免上傳雲端</span>
+              </a>
+            </div>
+            <p class="hint-text" style="margin-top:10px">
+              單篇暫時抓不到時，也可改用左側「貼上 HTML」或右上角「App 下載」（Android / iOS 原生版無 CORS 限制）。
+            </p>
             <div id="recent-urls-wrap" hidden>
               <h3>最近解析網址</h3>
               <ul class="recent-url-list" id="recent-url-list"></ul>
@@ -344,14 +365,14 @@
       </div>
       <p class="subtitle">原生版不受瀏覽器 CORS 限制，支援直接帶入 Referer 防盜鏈抓圖、全本離線下載與背景快取。</p>
       <div class="download-list">
-        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/runs/52264388147" target="_blank" rel="noopener">
+        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/workflows/ci.yml" target="_blank" rel="noopener">
           <div>
             <strong>Android Release APK</strong>
-            <span>約 25.3 MB · GitHub Actions Artifact `manga-flow-android-apk`</span>
+            <span>約 25.3 MB · 點開最新綠色執行紀錄下載 manga-flow-android-apk</span>
           </div>
           <span class="dl-arrow">前往下載 →</span>
         </a>
-        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/runs/52264388243" target="_blank" rel="noopener">
+        <a class="download-item" href="https://github.com/fahrenheit81505-creator/manga-flow-flutter/actions/workflows/ios.yml" target="_blank" rel="noopener">
           <div>
             <strong>iOS 未簽署 IPA</strong>
             <span>約 7.7 MB · 支援 Sideloadly / AltStore / SideStore 側載</span>

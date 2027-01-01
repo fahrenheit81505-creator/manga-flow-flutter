@@ -84,6 +84,9 @@ flutter build ios --release --no-codesign
 
 - 零相依性純前端 SPA（[`web-reader/`](web-reader/)），由 [`pages.yml`](.github/workflows/pages.yml) 自動部署至 GitHub Pages。
 - 支援網址抓圖（含自訂 CORS 代理範本）、貼上 HTML 原始碼解析、本地拖曳 `.cbz` / `.zip` / 圖片閱讀（透過瀏覽器原生 `DecompressionStream` 解壓）、雙模式閱讀器（條漫直向／日漫右→左／左→右）、書架收藏、閱讀紀錄、淺色／深色主題，以及一鍵打包匯出 CBZ。
-- 若需在網頁版突破跨網域 CORS / 防盜鏈 Referer 限制，可直接部署內附的單檔 Cloudflare Worker 腳本 [`web-reader/proxy-worker.js`](web-reader/proxy-worker.js)。
+- 若需在網頁版突破跨網域 CORS / 防盜鏈 Referer 限制，提供三種現成方案（均內建 SSRF 防護、自動 Referer 預設與 403 無 Referer 備援重試）：
+  1. **Vercel 一鍵部署（最推薦，免設定）**：[`vercel.json`](vercel.json) + [`api/proxy.js`](api/proxy.js) 讓前端與 `/api/proxy` 同網域部署，網站開啟後會自動偵測並啟用。
+  2. **Cloudflare Worker（免費 10 萬次／日）**：貼上 [`web-reader/proxy-worker.js`](web-reader/proxy-worker.js) 或執行 `npx wrangler deploy`（設定檔 [`web-reader/wrangler.toml`](web-reader/wrangler.toml)）。
+  3. **本機 Node.js 代理**：下載並執行 `node web-reader/local-proxy.mjs`，瀏覽器打開 `http://127.0.0.1:8787` 即可免雲端跨網域抓圖。
 
 > **說明**：本 App 僅解析使用者主動輸入且可公開存取的網頁內容，不提供繞過驗證碼、登入牆或付費機制之功能。
